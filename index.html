@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>紫微斗數娛樂版 | Fortune Telling</title>
+<meta name="description" content="簡化版排盤與每日運勢，純娛樂用途，非專業命理。">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Noto Sans TC",sans-serif;background:#171226;color:#efe9ff;line-height:1.65}
+header{background:linear-gradient(135deg,#2e1065,#6d28d9 55%,#b45309);padding:28px 18px;text-align:center}
+h1{margin:0;font-size:clamp(27px,6vw,42px)}.sub{opacity:.93}
+.warn{background:#f59e0b;color:#241a02;text-align:center;font-weight:800;padding:12px 14px}
+main{max-width:980px;margin:auto;padding:16px 14px 40px}
+.card{background:#221842;border:1px solid #4c3485;border-radius:16px;padding:16px;margin:14px 0}
+input,select,button{font:inherit;border-radius:10px;border:1px solid #6d4fc2;padding:10px 12px;background:#171226;color:#efe9ff;width:100%}
+button{background:#7c3aed;color:#fff;border:0;cursor:pointer;font-weight:700;width:auto;padding:10px 18px}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;text-align:center}
+.cell{background:#2c1e55;border:1px solid #553a96;border-radius:14px;padding:14px}.big{font-size:30px;font-weight:800;color:#fbbf24}
+.bar-row{display:grid;grid-template-columns:76px 1fr 52px;gap:8px;align-items:center;margin:6px 0}
+.bar{height:16px;background:#38266b;border-radius:8px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#7c3aed,#f59e0b)}
+.muted{opacity:.85;font-size:14px}.stars{color:#fbbf24;letter-spacing:2px}
+footer{text-align:center;padding:24px 16px 40px;font-size:14px}
+.palace{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}.palace .cell{padding:10px 4px;font-size:14px}
+.palace .ming{outline:3px solid #f59e0b;background:#3b2470}
+@media(max-width:560px){.palace{grid-template-columns:repeat(3,1fr)}}
+</style></head><body>
+<div class="warn">🎭 娛樂用途 · 簡化版排盤 · 非專業命理 · 請勿據此做重大決定</div>
+<header><h1>🔮 紫微斗數娛樂版</h1><p class="sub">簡化命盤 · 每日運勢 · 生肖配對（純娛樂，資料不離開你的瀏覽器）</p></header>
+<main>
+<section class="card"><h2>📅 輸入出生資料</h2>
+<form id="birthForm"><div class="row">
+<label>出生日期<input id="birth" type="date" required value="1990-06-15"></label>
+<label>出生時辰<select id="hour"></select></label>
+<label>性別（選填）<select id="gender"><option value="">不填</option><option>女</option><option>男</option><option>其他</option></select></label>
+</div><p><button type="submit">排出我的娛樂命盤</button></p></form>
+<p class="muted">提醒：本頁為簡化版排盤、娛樂用途，非專業命理；不儲存、不上傳任何資料。</p></section>
+
+<section class="card" id="chartCard"><h2>🌟 簡化命盤</h2><div id="chartOut"></div></section>
+<section class="card"><h2>☀️ 每日運勢 <span class="muted" id="todayLabel"></span></h2><div id="dailyOut"></div>
+<h3>本週運勢（整體）</h3><div id="weekOut"></div></section>
+
+<section class="card"><h2>💞 生肖配對小工具</h2>
+<div class="row"><label>生肖 A<select id="animalA"></select></label>
+<label>生肖 B<select id="animalB"></select></label></div>
+<p><button id="pairBtn">看看配對指數（娛樂）</button></p><div id="pairOut" aria-live="polite"></div></section>
+</main>
+<footer><p><strong>🎭 本站為娛樂用途，簡化版排盤，非專業命理，請勿據此做重大決定。</strong></p>
+<p>命盤、運勢與配對皆由簡化規則與日期雜湊即時產生，僅供娛樂與文化趣味；人生重大決定請諮詢專業人士並依自身判斷。所有輸入只在你的瀏覽器內運算，不儲存、不上傳。</p></footer>
+<script>
+"use strict";
+const STEMS=["甲","乙","丙","丁","戊","己","庚","辛","壬","癸"];
+const BRANCHES=["子","丑","寅","卯","辰","巳","午","未","申","酉","戌","亥"];
+const ANIMALS=["鼠","牛","虎","兔","龍","蛇","馬","羊","猴","雞","狗","豬"];
+const STEM_ELEMENT={甲:"木",乙:"木",丙:"火",丁:"火",戊:"土",己:"土",庚:"金",辛:"金",壬:"水",癸:"水"};
+const HOURS=BRANCHES.map((b,i)=>({branch:b,label:`${b}時（${String((i*2+23)%24).padStart(2,"0")}:00–${String((i*2+1)%24).padStart(2,"0")}:00）`}));
+// Simplified 命宮主星 mapping by 命宮地支 (entertainment only, not a real 紫微排盤)
+const MAIN_STARS={子:["紫微","帝王之星，氣度沉穩、重視格局，喜歡把事情安排妥當。"],
+丑:["天機","機智靈活、點子多，適合動腦與企劃，但別想太多。"],
+寅:["太陽","熱情大方、樂於助人，是人群中的小太陽。"],
+卯:["武曲","果斷務實、執行力強，對財務與目標很有想法。"],
+辰:["天同","溫和隨緣、福氣型人格，享受生活的小確幸。"],
+巳:["廉貞","魅力十足、愛恨分明，創意與桃花運都不弱。"],
+午:["天府","穩重可靠、善於守成，是朋友眼中的定心丸。"],
+未:["太陰","細膩體貼、直覺敏銳，重視情感與安全感。"],
+申:["貪狼","多才多藝、好奇心旺盛，人生體驗派代表。"],
+酉:["巨門","口才犀利、觀察入微，適合溝通與分析工作。"],
+戌:["天相","公正熱心、重視形象，是天生的協調者。"],
+亥:["天梁","成熟穩健、有長者風範，常成為他人的依靠。"]};
+const ELEMENT_TRAITS={木:"木主仁：溫和進取、重視成長，如春日新芽。",火:"火主禮：熱情明快、行動力強，如夏日烈陽。",
+土:"土主信：踏實可靠、包容力佳，如大地厚載。",金:"金主義：果決重諾、條理分明，如秋金鋒銳。",水:"水主智：靈活善變、思慮周全，如流水無形。"};
+function hashStr(s){let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function seeded(seedStr){let h=hashStr(seedStr);return function(){h=Math.imul(h^h>>>15,2246822507);h^=h>>>13;h=Math.imul(h,3266489909);h^=h>>>16;return (h>>>0)/4294967296;};}
+function westernZodiac(month,day){const z=[["摩羯座",19],["水瓶座",18],["雙魚座",20],["牡羊座",19],["金牛座",20],["雙子座",21],
+ ["巨蟹座",22],["獅子座",22],["處女座",22],["天秤座",23],["天蠍座",22],["射手座",21],["摩羯座",31]];
+ return day<z[month-1][1]?z[month-1][0]:z[month][0];}
+function computeChart(birthISO,hourBranch,gender){
+ const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(birthISO||"");if(!m)throw new Error("出生日期格式錯誤");
+ const year=+m[1],month=+m[2],day=+m[3];
+ if(month<1||month>12||day<1||day>31)throw new Error("出生日期不合理");
+ const hi=BRANCHES.indexOf(hourBranch);if(hi<0)throw new Error("時辰錯誤");
+ // 干支: 1984 = 甲子年 (simplified, by calendar year; not adjusted for 立春)
+ const offset=((year-1984)%60+60)%60,stem=STEMS[offset%10],branch=BRANCHES[offset%12];
+ const animal=ANIMALS[offset%12],element=STEM_ELEMENT[stem];
+ // 命宮 (simplified): 寅宮起正月順數至生月，再逆數生時
+ const mingIndex=((2+(month-1)-hi)%12+12)%12,mingBranch=BRANCHES[mingIndex];
+ const [star,traits]=MAIN_STARS[mingBranch];
+ return {birth:birthISO,year,month,day,hourBranch,gender:gender||"",ganzhi:stem+branch,stem,branch,animal,element,
+  elementText:ELEMENT_TRAITS[element],zodiac:westernZodiac(month,day),mingBranch,mingIndex,mainStar:star,traits};}
+const COLORS=["金黃色","翡翠綠","天空藍","珊瑚紅","薰衣草紫","珍珠白","蜜桃粉","深海藍","琥珀橘","薄荷綠"];
+const DAILY_TIPS=["適合整理待辦清單，先完成最重要的一件事。","與朋友聊聊，靈感常在閒談中出現。",
+"財運宜守不宜攻，衝動購物前先深呼吸三次。","感情上多聽少說，一句體貼話勝過千言。",
+"適合運動流汗，身體會謝謝你。","工作上主動溝通，小誤會能提早化解。",
+"學習新事物的一天，投資自己最划算。","放慢步調，留一點空白給自己。"];
+function dailyFortune(birthISO,dateISO){
+ const rng=seeded("daily|"+birthISO+"|"+dateISO);
+ const score=()=>40+Math.floor(rng()*61); // 40–100
+ const overall=score(),wealth=score(),love=score(),health=score();
+ return {date:dateISO,overall,wealth,love,health,
+  luckyColor:COLORS[Math.floor(rng()*COLORS.length)],luckyNumber:1+Math.floor(rng()*99),
+  tip:DAILY_TIPS[Math.floor(rng()*DAILY_TIPS.length)]};}
+function weeklyFortune(birthISO,startISO){
+ const base=new Date(startISO+"T00:00:00Z"),out=[];
+ for(let i=0;i<7;i++){const d=new Date(base.getTime()+i*864e5),iso=d.toISOString().slice(0,10);
+  out.push({date:iso,weekday:"日一二三四五六"[d.getUTCDay()],overall:dailyFortune(birthISO,iso).overall});}
+ return out;}
+const SANHE=[["鼠","龍","猴"],["牛","蛇","雞"],["虎","馬","狗"],["兔","羊","豬"]];
+const LIUHE=[["鼠","牛"],["虎","豬"],["兔","狗"],["龍","雞"],["蛇","猴"],["馬","羊"]];
+const XIANGCHONG=[["鼠","馬"],["牛","羊"],["虎","猴"],["兔","雞"],["龍","狗"],["蛇","豬"]];
+function compatibility(a,b){
+ if(!ANIMALS.includes(a)||!ANIMALS.includes(b))throw new Error("生肖錯誤");
+ let score,kind,text;
+ if(a===b){score=78;kind="同生肖";text="默契十足、想法相近，記得偶爾換位思考。";}
+ else if(SANHE.some(g=>g.includes(a)&&g.includes(b))){score=92;kind="三合";text="傳統說法中的三合組合，相處融洽、互相扶持。";}
+ else if(LIUHE.some(p=>p.includes(a)&&p.includes(b))){score=88;kind="六合";text="傳統說法中的六合組合，互補性強、越相處越合拍。";}
+ else if(XIANGCHONG.some(p=>p.includes(a)&&p.includes(b))){score=55;kind="相沖";text="個性節奏差異較大，多溝通也能擦出火花。";}
+ else{score=65+hashStr(a+b)%16;kind="平和";text="平穩的組合，用心經營就是好緣分。";}
+ return {a,b,score,kind,text};}
+const $=id=>document.getElementById(id);
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));}
+function stars(score){const n=Math.max(1,Math.round(score/20));return "★".repeat(n)+"☆".repeat(5-n);}
+function barRow(label,score){return `<div class="bar-row"><span>${label}</span><span class="bar"><i style="width:${score}%"></i></span><span>${score} 分</span></div>`;}
+let currentBirth="1990-06-15";
+function renderAll(){
+ const chart=computeChart(currentBirth,$("hour").value,$("gender").value);
+ const cells=BRANCHES.map((b,i)=>`<div class="cell ${i===chart.mingIndex?"ming":""}"><div>${b}宮</div>
+  <strong>${MAIN_STARS[b][0]}</strong>${i===chart.mingIndex?'<div>⭐ 命宮</div>':""}</div>`).join("");
+ $("chartOut").innerHTML=`<div class="grid">
+  <div class="cell"><div class="muted">生肖</div><div class="big">${chart.animal}</div><div>${chart.ganzhi}年</div></div>
+  <div class="cell"><div class="muted">星座</div><div class="big" style="font-size:24px">${chart.zodiac}</div><div>${chart.month}/${chart.day}</div></div>
+  <div class="cell"><div class="muted">五行屬性</div><div class="big">${chart.element}</div><div>${chart.stem}天干</div></div>
+  <div class="cell"><div class="muted">命宮</div><div class="big">${chart.mingBranch}宮</div><div>${chart.hourBranch}時生</div></div>
+  <div class="cell"><div class="muted">命宮主星（簡化）</div><div class="big" style="font-size:24px">${chart.mainStar}</div></div></div>
+  <p>${esc(chart.elementText)}</p><p><strong>${chart.mainStar}坐命（娛樂解讀）：</strong>${esc(chart.traits)}</p>
+  <h3>簡化十二宮示意（⭐ 為命宮）</h3><div class="palace">${cells}</div>
+  <p class="muted">🎭 娛樂用途、簡化版排盤，非專業命理，勿據此做重大決定。干支以西元年簡化推算，未依立春／農曆換算。</p>`;
+ const today=new Date(),iso=today.toISOString().slice(0,10);
+ $("todayLabel").textContent="（"+iso+"）";
+ const d=dailyFortune(currentBirth,iso);
+ $("dailyOut").innerHTML=`<p>整體運勢 <span class="stars">${stars(d.overall)}</span> <span class="big">${d.overall}</span> 分</p>
+  ${barRow("💰 財運",d.wealth)}${barRow("💗 感情",d.love)}${barRow("🌿 健康",d.health)}
+  <p>幸運色：<strong>${d.luckyColor}</strong> · 幸運數字：<strong>${d.luckyNumber}</strong></p>
+  <p>${esc(d.tip)}</p><p class="muted">🎭 每日運勢為娛樂產生，同一生日＋同一天結果固定；非專業命理。</p>`;
+ // week starting Monday
+ const dow=(today.getUTCDay()+6)%7,monday=new Date(today.getTime()-dow*864e5).toISOString().slice(0,10);
+ $("weekOut").innerHTML=weeklyFortune(currentBirth,monday).map(w=>
+  barRow(`週${w.weekday} ${w.date.slice(5)}`,w.overall)).join("");}
+function init(){$("hour").innerHTML=HOURS.map(h=>`<option value="${h.branch}"${h.branch==="午"?" selected":""}>${h.label}</option>`).join("");
+ const opts=ANIMALS.map(a=>`<option>${a}</option>`).join("");
+ $("animalA").innerHTML=opts;$("animalB").innerHTML=opts;$("animalB").value="龍";
+ $("birthForm").addEventListener("submit",e=>{e.preventDefault();currentBirth=$("birth").value;renderAll();});
+ $("hour").addEventListener("change",renderAll);$("gender").addEventListener("change",renderAll);
+ $("pairBtn").addEventListener("click",()=>{const r=compatibility($("animalA").value,$("animalB").value);
+  $("pairOut").innerHTML=`<p><span class="big">${r.a} × ${r.b}：${r.score} 分</span>（${r.kind}）</p><p>${esc(r.text)}</p>
+  <p class="muted">🎭 配對指數為娛樂用途，非專業命理。</p>`;});
+ renderAll();}
+window.__app={STEMS,BRANCHES,ANIMALS,HOURS,MAIN_STARS,computeChart,dailyFortune,weeklyFortune,compatibility,westernZodiac,hashStr};
+init();
+</script></body></html>
